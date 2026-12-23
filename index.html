@@ -272,7 +272,14 @@
             border: 1px solid var(--item-border); background: var(--input-bg);
             color: var(--text-main); cursor: pointer; font-size: 18px;
         }
-        .skip-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+        .skip-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-glow); }
+        .skip-btn[data-unitless="true"] { display: flex; }
+        .item-main { flex: 1; min-width: 0; }
+        .item-main .item-name { padding-right: 8px; }
+        .item-category-select { display: none; width: 100%; max-width: 190px; height: 30px; margin-top: 6px; padding: 0 8px; border: 1px solid var(--item-border); border-radius: 9px; background: var(--input-bg); color: var(--text-secondary); font: 600 12px inherit; }
+        .edit-mode .item-category-select { display: block; }
+        .item-row.unitless .controls input[type="number"] { display: none; }
+        .unit-select option { color: #111; }
         @media (hover: hover) and (pointer: fine) {
             .skip-btn { display: flex; }
             .item-row:hover { background: var(--input-bg); }
@@ -448,7 +455,8 @@
             { name: "Картопля фрі", category: "🧊 Продукти Рудь", unit: "уп" }
         ];
 
-        const unitsList = ['шт', 'кг', 'л', 'уп'];
+        const unitsList = ['шт', 'кг', 'л', 'уп', ''];
+        const buyCategories = ['Основні', 'Мʼясне', 'Персонал'];
 
         window.onload = () => {
             setTimeout(() => { document.body.classList.add('app-loaded'); }, 1800);
@@ -470,6 +478,13 @@
             const savedData = localStorage.getItem(getStorageKey());
             if (savedData) {
                 appItems = JSON.parse(savedData);
+                if (currentTab === 'buy') {
+                    appItems.forEach(item => {
+                        if (!buyCategories.includes(item.category)) item.category = 'Основні';
+                        if (item.unit === null || item.unit === undefined) item.unit = 'шт';
+                    });
+                    saveData();
+                }
             } else {
                 const defaults = currentTab === 'sushi' ? defaultSushi : currentTab === 'rud' ? defaultRud : [];
                 appItems = defaults.map(item => ({ name: item.name, category: item.category, unit: item.unit, count: '', skipped: false }));
@@ -524,10 +539,10 @@
         function updateCategorySelect() {
             const select = document.getElementById('new-item-category');
             select.innerHTML = '';
-            select.style.display = currentTab === 'buy' ? 'none' : '';
+            select.style.display = '';
             const categories = currentTab === 'sushi'
                 ? ["🐟 Риба та морепродукти", "🧀 Сири та бакалія", "🥫 Соуси та приправи", "📦 Пакування та інвентар"]
-                : currentTab === 'rud' ? ["🧊 Продукти Рудь", "📦 Інше"] : ["Закупи"];
+                : currentTab === 'rud' ? ["🧊 Продукти Рудь", "📦 Інше"] : buyCategories;
             
             categories.forEach(cat => {
                 const opt = document.createElement('option');
@@ -604,21 +619,19 @@
 
             const categories = currentTab === 'sushi'
                 ? ["🐟 Риба та морепродукти", "🧀 Сири та бакалія", "🥫 Соуси та приправи", "📦 Пакування та інвентар"]
-                : currentTab === 'rud' ? ["🧊 Продукти Рудь", "📦 Інше"] : ["Закупи"];
+                : currentTab === 'rud' ? ["🧊 Продукти Рудь", "📦 Інше"] : buyCategories;
 
             categories.forEach(cat => {
-                const catItems = appItems.filter(item => (currentTab === 'buy' || item.category === cat) && item.name.toLowerCase().includes(currentSearch.toLowerCase().trim()));
+                const catItems = appItems.filter(item => item.category === cat && item.name.toLowerCase().includes(currentSearch.toLowerCase().trim()));
                 if (catItems.length === 0) return;
 
                 const panel = document.createElement('div');
                 panel.className = 'glass-panel';
 
-                if (currentTab !== 'buy') {
-                    const title = document.createElement('div');
-                    title.className = 'category-title';
-                    title.innerText = cat;
-                    panel.appendChild(title);
-                }
+                const title = document.createElement('div');
+                title.className = 'category-title';
+                title.innerText = cat;
+                panel.appendChild(title);
 
                 const listContainer = document.createElement('div');
                 listContainer.className = 'list-container';
@@ -626,28 +639,30 @@
                 catItems.forEach(item => {
                     const globalIndex = appItems.indexOf(item);
                     const row = document.createElement('div');
-                    row.className = 'item-row' + (item.skipped ? ' skipped' : '');
+                    const isUnitless = item.unit === '';
+                    row.className = 'item-row' + (item.skipped ? ' skipped' : '') + (isUnitless ? ' unitless' : '');
                     row.style.order = currentTab === 'buy' ? globalIndex : getOrder(item);
                     row.id = 'item-row-' + globalIndex;
                     
                     let unitOptions = '';
-                    unitsList.forEach(u => {
-                        const selected = (item.unit || 'шт') === u ? 'selected' : '';
-                        unitOptions += `<option value="${u}" ${selected}>${u}</option>`;
+                    const availableUnits = currentTab === 'buy' ? unitsList : unitsList.filter(unit => unit !== '');
+                    availableUnits.forEach(u => {
+                        const selected = item.unit === u ? 'selected' : '';
+                        const label = u === '' ? 'без одиниць' : u;
+                        unitOptions += `<option value="${u}" ${selected}>${label}</option>`;
                     });
+                    const categoryOptions = buyCategories.map(category => `<option value="${escapeHTML(category)}" ${item.category === category ? 'selected' : ''}>${escapeHTML(category)}</option>`).join('');
 
                     row.innerHTML = `
-                        <div class="item-name">${escapeHTML(item.name)}</div>
-                        <div class="controls">
-                            <input type="number" inputmode="numeric" min="0" placeholder="0" 
-                                   value="${escapeHTML(item.count)}" 
-                                   oninput="handleInput(${globalIndex}, this.value)"
-                                   onblur="handleBlur(${globalIndex})">
-                            <select class="unit-select" onchange="handleUnitChange(${globalIndex}, this.value)">
-                                ${unitOptions}
-                            </select>
+                        <div class="item-main">
+                            <div class="item-name">${escapeHTML(item.name)}</div>
+                            ${currentTab === 'buy' ? `<select class="item-category-select" aria-label="Категорія ${escapeHTML(item.name)}" onchange="handleItemCategoryChange(${globalIndex}, this.value)">${categoryOptions}</select>` : ''}
                         </div>
-                        <button class="skip-btn" type="button" aria-label="Пропустити або повернути ${escapeHTML(item.name)}" aria-pressed="${item.skipped ? 'true' : 'false'}" onclick="toggleSkip(${globalIndex})">✓</button>
+                        <div class="controls">
+                            ${isUnitless ? '' : `<input type="number" inputmode="numeric" min="0" placeholder="0" value="${escapeHTML(item.count)}" oninput="handleInput(${globalIndex}, this.value)" onblur="handleBlur(${globalIndex})">`}
+                            <select class="unit-select" aria-label="Одиниця вимірювання ${escapeHTML(item.name)}" onchange="handleUnitChange(${globalIndex}, this.value)">${unitOptions}</select>
+                        </div>
+                        <button class="skip-btn" data-unitless="${isUnitless ? 'true' : 'false'}" type="button" aria-label="Позначити ${escapeHTML(item.name)} виконаним або повернути" aria-pressed="${item.skipped ? 'true' : 'false'}" onclick="toggleSkip(${globalIndex})">✓</button>
                         ${currentTab === 'buy' ? `<div class="reorder-controls" aria-label="Змінити позицію">
                             <button class="reorder-btn" type="button" aria-label="Вище" onclick="moveItem(${globalIndex}, -1)" ${globalIndex === 0 ? 'disabled' : ''}>↑</button>
                             <button class="reorder-btn" type="button" aria-label="Нижче" onclick="moveItem(${globalIndex}, 1)" ${globalIndex === appItems.length - 1 ? 'disabled' : ''}>↓</button>
@@ -687,7 +702,17 @@
 
         function handleUnitChange(index, value) {
             appItems[index].unit = value;
+            if (value === '') { appItems[index].count = ''; appItems[index].skipped = false; }
             saveData();
+            renderItems();
+        }
+
+        function handleItemCategoryChange(index, value) {
+            if (currentTab !== 'buy' || !buyCategories.includes(value)) return;
+            pushToHistory(`Категорію змінено: ${appItems[index].name}`);
+            appItems[index].category = value;
+            saveData();
+            renderItems();
         }
 
         function toggleSkip(index) {
@@ -704,7 +729,7 @@
             const itemName = input.value.trim();
             if (itemName !== "") {
                 pushToHistory(`Додано: ${itemName}`);
-                appItems.push({ name: itemName, category: currentTab === 'buy' ? 'Закупи' : catSelect.value, unit: 'шт', count: '', skipped: false });
+                appItems.push({ name: itemName, category: currentTab === 'buy' ? (buyCategories.includes(catSelect.value) ? catSelect.value : 'Основні') : catSelect.value, unit: 'шт', count: '', skipped: false });
                 saveData();
                 input.value = ''; 
                 renderItems(); 
@@ -805,19 +830,19 @@
         let previousFocus = null;
 
         function buildOrderText() {
-            const lines = appItems.filter(item => {
-                if (item.skipped) return false;
-                if (currentTab === 'buy') return true;
-                const count = Number(item.count);
-                return Number.isFinite(count) && count > 0;
-            }).map(item => {
-                const count = Number(item.count);
-                return currentTab === 'buy' && !(Number.isFinite(count) && count > 0)
-                    ? item.name
-                    : `${item.name}: ${Number(item.count)} ${item.unit || 'шт'}`;
-            });
+            if (currentTab === 'buy') {
+                const sections = buyCategories.map(category => {
+                    const lines = appItems.filter(item => item.category === category && !item.skipped).map(item => {
+                        const count = Number(item.count);
+                        return item.unit === '' || !(Number.isFinite(count) && count > 0) ? item.name : `${item.name}: ${count} ${item.unit || 'шт'}`;
+                    });
+                    return lines.length ? lines.join('\n') : '';
+                }).filter(Boolean);
+                return sections.join('\n\n\n\n');
+            }
+            const lines = appItems.filter(item => !item.skipped && Number.isFinite(Number(item.count)) && Number(item.count) > 0).map(item => `${item.name}: ${Number(item.count)} ${item.unit || 'шт'}`);
             if (!lines.length) return '';
-            return currentTab === 'buy' ? lines.join('\n') : `${currentTab === 'sushi' ? 'Замовлення СушіХаус' : 'Замовлення Рудь'}\n\n${lines.join('\n')}`;
+            return `${currentTab === 'sushi' ? 'Замовлення СушіХаус' : 'Замовлення Рудь'}\n\n${lines.join('\n')}`;
         }
 
         function showOrderDialog(message) {
@@ -860,7 +885,7 @@
         async function sendToViber() {
             const messageText = buildOrderText();
             if (!messageText) {
-                alert('Вкажіть кількість хоча б для однієї позиції!');
+                alert(currentTab === 'buy' ? 'Немає позицій для надсилання!' : 'Вкажіть кількість хоча б для однієї позиції!');
                 return;
             }
 
