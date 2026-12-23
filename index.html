@@ -836,7 +836,7 @@
                         const count = Number(item.count);
                         return item.unit === '' || !(Number.isFinite(count) && count > 0) ? item.name : `${item.name}: ${count} ${item.unit || 'шт'}`;
                     });
-                    return lines.length ? `${category}\n${lines.join('\n')}` : '';
+                    return lines.length ? lines.join('\n') : '';
                 }).filter(Boolean);
                 return sections.join('\n\n\n\n');
             }
