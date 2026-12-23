@@ -858,7 +858,7 @@
                         return item.unit === '' || !(Number.isFinite(count) && count > 0) ? item.name : `${item.name}: ${formatQuantity(count)} ${item.unit || 'шт'}`;
                     });
                     if (!lines.length) return '';
-                    return category === 'Персонал' ? `ПЕРСОНАЛ:\\n${lines.join('\\n')}` : lines.join('\\n');
+                    return category === 'Персонал' ? `ПЕРСОНАЛ:\n${lines.join('\n')}` : lines.join('\n');
                 }).filter(Boolean);
                 return sections.join('\n\n\n\n');
             }
