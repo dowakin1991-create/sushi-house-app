@@ -522,7 +522,6 @@
         function updateCategorySelect() {
             const select = document.getElementById('new-item-category');
             select.innerHTML = '';
-            const select = document.getElementById('new-item-category');
             select.style.display = currentTab === 'buy' ? 'none' : '';
             const categories = currentTab === 'sushi'
                 ? ["🐟 Риба та морепродукти", "🧀 Сири та бакалія", "🥫 Соуси та приправи", "📦 Пакування та інвентар"]
@@ -626,7 +625,7 @@
                     const globalIndex = appItems.indexOf(item);
                     const row = document.createElement('div');
                     row.className = 'item-row' + (item.skipped ? ' skipped' : '');
-                    row.style.order = getOrder(item);
+                    row.style.order = currentTab === 'buy' ? globalIndex : getOrder(item);
                     row.id = 'item-row-' + globalIndex;
                     
                     let unitOptions = '';
@@ -647,10 +646,10 @@
                             </select>
                         </div>
                         <button class="skip-btn" type="button" aria-label="Пропустити або повернути ${escapeHTML(item.name)}" aria-pressed="${item.skipped ? 'true' : 'false'}" onclick="toggleSkip(${globalIndex})">✓</button>
-                        <div class="reorder-controls" aria-label="Змінити позицію">
+                        ${currentTab === 'buy' ? `<div class="reorder-controls" aria-label="Змінити позицію">
                             <button class="reorder-btn" type="button" aria-label="Вище" onclick="moveItem(${globalIndex}, -1)" ${globalIndex === 0 ? 'disabled' : ''}>↑</button>
                             <button class="reorder-btn" type="button" aria-label="Нижче" onclick="moveItem(${globalIndex}, 1)" ${globalIndex === appItems.length - 1 ? 'disabled' : ''}>↓</button>
-                        </div>
+                        </div>` : ''}
                         <button class="delete-btn" onclick="deleteItem(${globalIndex})">✕</button>
                     `;
                     listContainer.appendChild(row);
@@ -816,7 +815,7 @@
                     : `${item.name}: ${Number(item.count)} ${item.unit || 'шт'}`;
             });
             if (!lines.length) return '';
-            return currentTab === 'buy' ? lines.join('\\n') : `${currentTab === 'sushi' ? 'Замовлення СушіХаус' : 'Замовлення Рудь'}\\n\\n${lines.join('\\n')}`;
+            return currentTab === 'buy' ? lines.join('\n') : `${currentTab === 'sushi' ? 'Замовлення СушіХаус' : 'Замовлення Рудь'}\n\n${lines.join('\n')}`;
         }
 
         function showOrderDialog(message) {
