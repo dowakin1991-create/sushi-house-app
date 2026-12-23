@@ -98,7 +98,7 @@
             background: var(--input-bg); border-radius: 16px; padding: 4px; margin-bottom: 8px;
         }
         .segment-pill {
-            position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+            position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(33.333% - 2.667px);
             background: var(--glass-bg); border-radius: 12px;
             box-shadow: 0 4px 15px var(--shadow); border: 1px solid var(--glass-border);
             transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -167,6 +167,11 @@
         
         .controls { display: flex; align-items: center; gap: 8px; pointer-events: auto; flex-shrink: 0; }
         
+        .reorder-controls { display: none; align-items: center; gap: 4px; flex-shrink: 0; }
+        .reorder-btn { width: 32px; height: 32px; border: 1px solid var(--item-border); border-radius: 10px; background: var(--input-bg); color: var(--text-main); font-size: 16px; font-weight: 800; cursor: pointer; }
+        .reorder-btn:disabled { opacity: .25; cursor: default; }
+        .edit-mode .reorder-controls { display: flex; }
+
         .delete-btn {
             background: var(--danger); color: white; border: none; border-radius: 12px;
             width: 40px; height: 40px; font-size: 18px; font-weight: bold;
@@ -327,6 +332,7 @@
                 <div class="segment-pill" id="segment-pill"></div>
                 <button class="segment-btn active" id="tab-sushi" onclick="switchTab('sushi')"><span>🍣</span> СушіХаус</button>
                 <button class="segment-btn" id="tab-rud" onclick="switchTab('rud')"><span>🧊</span> Рудь</button>
+                <button class="segment-btn" id="tab-buy" onclick="switchTab('buy')"><span>🛒</span> Закупи</button>
             </div>
         </div>
 
@@ -384,6 +390,7 @@
     <script>
         const STORAGE_KEY_SUSHI = 'sushiItems_v11';
         const STORAGE_KEY_RUD = 'rudItems_v11';
+        const STORAGE_KEY_BUY = 'buyItems_v1';
         let currentTab = 'sushi'; 
         let currentSearch = '';
         let appItems = []; 
@@ -452,14 +459,17 @@
             })[char]);
         }
 
-        function getStorageKey() { return currentTab === 'sushi' ? STORAGE_KEY_SUSHI : STORAGE_KEY_RUD; }
+        function getStorageKey() {
+            if (currentTab === 'buy') return STORAGE_KEY_BUY;
+            return currentTab === 'sushi' ? STORAGE_KEY_SUSHI : STORAGE_KEY_RUD;
+        }
 
         function loadData() {
             const savedData = localStorage.getItem(getStorageKey());
             if (savedData) {
                 appItems = JSON.parse(savedData);
             } else {
-                const defaults = currentTab === 'sushi' ? defaultSushi : defaultRud;
+                const defaults = currentTab === 'sushi' ? defaultSushi : currentTab === 'rud' ? defaultRud : [];
                 appItems = defaults.map(item => ({ name: item.name, category: item.category, unit: item.unit, count: '', skipped: false }));
                 saveData();
             }
@@ -477,6 +487,11 @@
                 document.getElementById('btn-submit-main').innerText = 'Надіслати Рудь 🚀';
                 root.style.setProperty('--accent', isDark ? THEME_RUD_DARK.accent : THEME_RUD.accent);
                 root.style.setProperty('--accent-glow', isDark ? THEME_RUD_DARK.glow : THEME_RUD.glow);
+            } else if (tabId === 'buy') {
+                document.getElementById('segment-pill').style.transform = 'translateX(calc(200% + 16px))';
+                document.getElementById('btn-submit-main').innerText = 'Надіслати закупи 🛒';
+                root.style.setProperty('--accent', isDark ? THEME_SUSHI_DARK.accent : THEME_SUSHI.accent);
+                root.style.setProperty('--accent-glow', isDark ? THEME_SUSHI_DARK.glow : THEME_SUSHI.glow);
             } else {
                 document.getElementById('segment-pill').style.transform = 'translateX(0)';
                 document.getElementById('btn-submit-main').innerText = 'Надіслати Суші 🚀';
@@ -486,6 +501,7 @@
 
             document.getElementById('tab-sushi').classList.toggle('active', tabId === 'sushi');
             document.getElementById('tab-rud').classList.toggle('active', tabId === 'rud');
+            document.getElementById('tab-buy').classList.toggle('active', tabId === 'buy');
 
             // Скидання пошуку та історії
             document.getElementById('search-input').value = '';
@@ -506,9 +522,11 @@
         function updateCategorySelect() {
             const select = document.getElementById('new-item-category');
             select.innerHTML = '';
-            const categories = currentTab === 'sushi' 
+            const select = document.getElementById('new-item-category');
+            select.style.display = currentTab === 'buy' ? 'none' : '';
+            const categories = currentTab === 'sushi'
                 ? ["🐟 Риба та морепродукти", "🧀 Сири та бакалія", "🥫 Соуси та приправи", "📦 Пакування та інвентар"]
-                : ["🧊 Продукти Рудь", "📦 Інше"];
+                : currentTab === 'rud' ? ["🧊 Продукти Рудь", "📦 Інше"] : ["Закупи"];
             
             categories.forEach(cat => {
                 const opt = document.createElement('option');
@@ -583,21 +601,23 @@
             const wrapper = document.getElementById('lists-wrapper');
             wrapper.innerHTML = '';
 
-            const categories = currentTab === 'sushi' 
+            const categories = currentTab === 'sushi'
                 ? ["🐟 Риба та морепродукти", "🧀 Сири та бакалія", "🥫 Соуси та приправи", "📦 Пакування та інвентар"]
-                : ["🧊 Продукти Рудь", "📦 Інше"];
+                : currentTab === 'rud' ? ["🧊 Продукти Рудь", "📦 Інше"] : ["Закупи"];
 
             categories.forEach(cat => {
-                const catItems = appItems.filter(item => item.category === cat && item.name.toLowerCase().includes(currentSearch.toLowerCase().trim()));
+                const catItems = appItems.filter(item => (currentTab === 'buy' || item.category === cat) && item.name.toLowerCase().includes(currentSearch.toLowerCase().trim()));
                 if (catItems.length === 0) return;
 
                 const panel = document.createElement('div');
                 panel.className = 'glass-panel';
 
-                const title = document.createElement('div');
-                title.className = 'category-title';
-                title.innerText = cat;
-                panel.appendChild(title);
+                if (currentTab !== 'buy') {
+                    const title = document.createElement('div');
+                    title.className = 'category-title';
+                    title.innerText = cat;
+                    panel.appendChild(title);
+                }
 
                 const listContainer = document.createElement('div');
                 listContainer.className = 'list-container';
@@ -627,6 +647,10 @@
                             </select>
                         </div>
                         <button class="skip-btn" type="button" aria-label="Пропустити або повернути ${escapeHTML(item.name)}" aria-pressed="${item.skipped ? 'true' : 'false'}" onclick="toggleSkip(${globalIndex})">✓</button>
+                        <div class="reorder-controls" aria-label="Змінити позицію">
+                            <button class="reorder-btn" type="button" aria-label="Вище" onclick="moveItem(${globalIndex}, -1)" ${globalIndex === 0 ? 'disabled' : ''}>↑</button>
+                            <button class="reorder-btn" type="button" aria-label="Нижче" onclick="moveItem(${globalIndex}, 1)" ${globalIndex === appItems.length - 1 ? 'disabled' : ''}>↓</button>
+                        </div>
                         <button class="delete-btn" onclick="deleteItem(${globalIndex})">✕</button>
                     `;
                     listContainer.appendChild(row);
@@ -679,11 +703,20 @@
             const itemName = input.value.trim();
             if (itemName !== "") {
                 pushToHistory(`Додано: ${itemName}`);
-                appItems.push({ name: itemName, category: catSelect.value, unit: 'шт', count: '', skipped: false });
+                appItems.push({ name: itemName, category: currentTab === 'buy' ? 'Закупи' : catSelect.value, unit: 'шт', count: '', skipped: false });
                 saveData();
                 input.value = ''; 
                 renderItems(); 
             }
+        }
+
+        function moveItem(index, direction) {
+            const target = index + direction;
+            if (currentTab !== 'buy' || target < 0 || target >= appItems.length) return;
+            pushToHistory(`Змінено позицію: ${appItems[index].name}`);
+            [appItems[index], appItems[target]] = [appItems[target], appItems[index]];
+            saveData();
+            renderItems();
         }
 
         function deleteItem(index) {
@@ -771,12 +804,19 @@
         let previousFocus = null;
 
         function buildOrderText() {
-            const title = currentTab === 'sushi' ? 'Замовлення СушіХаус' : 'Замовлення Рудь';
             const lines = appItems.filter(item => {
+                if (item.skipped) return false;
+                if (currentTab === 'buy') return true;
                 const count = Number(item.count);
-                return Number.isFinite(count) && count > 0 && !item.skipped;
-            }).map(item => `${item.name}: ${Number(item.count)} ${item.unit || 'шт'}`);
-            return lines.length ? `${title}\n\n${lines.join('\n')}` : '';
+                return Number.isFinite(count) && count > 0;
+            }).map(item => {
+                const count = Number(item.count);
+                return currentTab === 'buy' && !(Number.isFinite(count) && count > 0)
+                    ? item.name
+                    : `${item.name}: ${Number(item.count)} ${item.unit || 'шт'}`;
+            });
+            if (!lines.length) return '';
+            return currentTab === 'buy' ? lines.join('\\n') : `${currentTab === 'sushi' ? 'Замовлення СушіХаус' : 'Замовлення Рудь'}\\n\\n${lines.join('\\n')}`;
         }
 
         function showOrderDialog(message) {
