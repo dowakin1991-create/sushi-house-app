@@ -278,7 +278,10 @@
         .item-main .item-name { padding-right: 8px; }
         .item-category-select { display: none; width: 100%; max-width: 190px; height: 30px; margin-top: 6px; padding: 0 8px; border: 1px solid var(--item-border); border-radius: 9px; background: var(--input-bg); color: var(--text-secondary); font: 600 12px inherit; }
         .edit-mode .item-category-select { display: block; }
-        .item-row.unitless .controls input[type="number"] { display: none; }
+        .item-row.unitless .controls input.quantity-input { display: none; }
+        input.quantity-input { width: 58px; height: 40px; background: var(--input-bg); border: none; border-radius: 12px; color: var(--text-main); font-size: 17px !important; font-weight: 700; text-align: center; font-family: inherit; transition: box-shadow 0.2s; }
+        input.quantity-input:focus { outline: 2px solid var(--accent); background: transparent; }
+        @media (max-width: 380px) { input.quantity-input { width: 50px; } }
         .unit-select option { color: #111; }
         @media (hover: hover) and (pointer: fine) {
             .skip-btn { display: flex; }
@@ -574,15 +577,25 @@
             }
         }
 
+        function parseQuantity(value) {
+            const normalized = String(value ?? '').trim().replace(',', '.');
+            if (!normalized || !/^\d+(?:\.\d*)?$/.test(normalized)) return NaN;
+            return Number(normalized);
+        }
+
+        function formatQuantity(value) {
+            return value.toLocaleString('uk-UA', { maximumFractionDigits: 3, useGrouping: false });
+        }
+
         function getOrder(item) {
-            if (item.skipped) return 3; 
-            if (item.count !== '' && Number(item.count) > 0) return 2; 
-            return 1; 
+            if (item.skipped) return 3;
+            if (item.count !== '' && parseQuantity(item.count) > 0) return 2;
+            return 1;
         }
 
         function updateProgress() {
             const total = appItems.length;
-            const processed = appItems.filter(item => item.skipped || (item.count !== '' && Number(item.count) > 0)).length;
+            const processed = appItems.filter(item => item.skipped || (item.count !== '' && parseQuantity(item.count) > 0)).length;
             document.getElementById('progress-text').innerText = `${processed} / ${total}`;
             const percentage = total > 0 ? (processed / total) * 100 : 0;
             document.getElementById('progress-fill').style.width = `${percentage}%`;
@@ -659,7 +672,7 @@
                             ${currentTab === 'buy' ? `<select class="item-category-select" aria-label="Категорія ${escapeHTML(item.name)}" onchange="handleItemCategoryChange(${globalIndex}, this.value)">${categoryOptions}</select>` : ''}
                         </div>
                         <div class="controls">
-                            ${isUnitless ? '' : `<input type="number" inputmode="numeric" min="0" placeholder="0" value="${escapeHTML(item.count)}" oninput="handleInput(${globalIndex}, this.value)" onblur="handleBlur(${globalIndex})">`}
+                            ${isUnitless ? '' : `<input class="quantity-input" type="${currentTab === 'buy' ? 'text' : 'number'}" inputmode="${currentTab === 'buy' ? 'decimal' : 'numeric'}" ${currentTab === 'buy' ? 'autocomplete="off" pattern="[0-9]*[,.]?[0-9]*"' : 'min="0"'} placeholder="0" value="${escapeHTML(item.count)}" oninput="handleInput(${globalIndex}, this.value)" onblur="handleBlur(${globalIndex})">`}
                             <select class="unit-select" aria-label="Одиниця вимірювання ${escapeHTML(item.name)}" onchange="handleUnitChange(${globalIndex}, this.value)">${unitOptions}</select>
                         </div>
                         <button class="skip-btn" data-unitless="${isUnitless ? 'true' : 'false'}" type="button" aria-label="Позначити ${escapeHTML(item.name)} виконаним або повернути" aria-pressed="${item.skipped ? 'true' : 'false'}" onclick="toggleSkip(${globalIndex})">✓</button>
@@ -685,9 +698,17 @@
         function handleSearch(value) { currentSearch = value; renderItems(); }
 
         function handleInput(index, value) {
-            if (value < 0) value = 0;
+            if (currentTab === 'buy') {
+                value = value.replace(/[^0-9,.]/g, '');
+                const separatorIndex = value.search(/[,.]/);
+                if (separatorIndex !== -1) {
+                    value = value.slice(0, separatorIndex + 1) + value.slice(separatorIndex + 1).replace(/[,.]/g, '');
+                }
+            } else if (Number(value) < 0) {
+                value = '0';
+            }
             appItems[index].count = value;
-            if (value !== '' && Number(value) > 0) appItems[index].skipped = false;
+            if (value !== '' && parseQuantity(value) > 0) appItems[index].skipped = false;
             saveData();
             updateProgress();
         }
@@ -696,7 +717,7 @@
             const row = document.getElementById('item-row-' + index);
             if (row) {
                 row.style.order = currentTab === 'buy' ? index : getOrder(appItems[index]);
-                row.className = 'item-row' + (appItems[index].skipped ? ' skipped' : '');
+                row.className = 'item-row' + (appItems[index].skipped ? ' skipped' : '') + (appItems[index].unit === '' ? ' unitless' : '');
             }
         }
 
@@ -833,10 +854,11 @@
             if (currentTab === 'buy') {
                 const sections = buyCategories.map(category => {
                     const lines = appItems.filter(item => item.category === category && !item.skipped).map(item => {
-                        const count = Number(item.count);
-                        return item.unit === '' || !(Number.isFinite(count) && count > 0) ? item.name : `${item.name}: ${count} ${item.unit || 'шт'}`;
+                        const count = parseQuantity(item.count);
+                        return item.unit === '' || !(Number.isFinite(count) && count > 0) ? item.name : `${item.name}: ${formatQuantity(count)} ${item.unit || 'шт'}`;
                     });
-                    return lines.length ? lines.join('\n') : '';
+                    if (!lines.length) return '';
+                    return category === 'Персонал' ? `ПЕРСОНАЛ:\n${lines.join('\n')}` : lines.join('\n');
                 }).filter(Boolean);
                 return sections.join('\n\n\n\n');
             }
