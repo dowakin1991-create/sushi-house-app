@@ -678,7 +678,7 @@
         function handleBlur(index) {
             const row = document.getElementById('item-row-' + index);
             if (row) {
-                row.style.order = getOrder(appItems[index]);
+                row.style.order = currentTab === 'buy' ? index : getOrder(appItems[index]);
                 row.className = 'item-row' + (appItems[index].skipped ? ' skipped' : '');
             }
         }
