@@ -278,7 +278,7 @@
         .item-main .item-name { padding-right: 8px; }
         .item-category-select { display: none; width: 100%; max-width: 190px; height: 30px; margin-top: 6px; padding: 0 8px; border: 1px solid var(--item-border); border-radius: 9px; background: var(--input-bg); color: var(--text-secondary); font: 600 12px inherit; }
         .edit-mode .item-category-select { display: block; }
-        .item-row.unitless .controls { display: none; }
+        .item-row.unitless .controls input[type="number"] { display: none; }
         .unit-select option { color: #111; }
         @media (hover: hover) and (pointer: fine) {
             .skip-btn { display: flex; }
@@ -645,7 +645,8 @@
                     row.id = 'item-row-' + globalIndex;
                     
                     let unitOptions = '';
-                    unitsList.forEach(u => {
+                    const availableUnits = currentTab === 'buy' ? unitsList : unitsList.filter(unit => unit !== '');
+                    availableUnits.forEach(u => {
                         const selected = item.unit === u ? 'selected' : '';
                         const label = u === '' ? 'без одиниць' : u;
                         unitOptions += `<option value="${u}" ${selected}>${label}</option>`;
