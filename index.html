@@ -403,6 +403,8 @@
         const THEME_SUSHI_DARK = { accent: '#ff8c33', glow: 'rgba(255, 140, 51, 0.2)' };
         const THEME_RUD = { accent: '#0ea5e9', glow: 'rgba(14, 165, 233, 0.25)' };
         const THEME_RUD_DARK = { accent: '#38bdf8', glow: 'rgba(56, 189, 248, 0.25)' };
+        const THEME_BUY = { accent: '#16a34a', glow: 'rgba(22, 163, 74, 0.22)' };
+        const THEME_BUY_DARK = { accent: '#4ade80', glow: 'rgba(74, 222, 128, 0.22)' };
 
         const defaultSushi = [
             { name: "Креветки", category: "🐟 Риба та морепродукти", unit: "шт" },
@@ -490,8 +492,8 @@
             } else if (tabId === 'buy') {
                 document.getElementById('segment-pill').style.transform = 'translateX(calc(200% + 16px))';
                 document.getElementById('btn-submit-main').innerText = 'Надіслати закупи 🛒';
-                root.style.setProperty('--accent', isDark ? THEME_SUSHI_DARK.accent : THEME_SUSHI.accent);
-                root.style.setProperty('--accent-glow', isDark ? THEME_SUSHI_DARK.glow : THEME_SUSHI.glow);
+                root.style.setProperty('--accent', isDark ? THEME_BUY_DARK.accent : THEME_BUY.accent);
+                root.style.setProperty('--accent-glow', isDark ? THEME_BUY_DARK.glow : THEME_BUY.glow);
             } else {
                 document.getElementById('segment-pill').style.transform = 'translateX(0)';
                 document.getElementById('btn-submit-main').innerText = 'Надіслати Суші 🚀';
